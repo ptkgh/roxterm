@@ -184,10 +184,15 @@ static int roxterm_match_add(ROXTermData *roxterm, VteTerminal *vte,
     {
         g_warning("Failed to compile regex '%s': %s",
                 match, err ? err->message : "");
+        if (err)
+            g_error_free(err);
+        if (regex)
+            vte_regex_unref(regex);
         return -1;
     }
     map.type = type;
     map.tag = vte_terminal_match_add_regex(vte, regex, 0);
+    vte_regex_unref(regex);
     vte_terminal_match_set_cursor_name(vte, map.tag, "pointer");
     g_array_append_val(roxterm->match_map, map);
     return map.tag;
@@ -2454,6 +2459,7 @@ static void roxterm_save_buffer(ROXTermData *roxterm)
     {
         g_error_free(error);
     }
+    g_object_unref(gfile);
 }
 
 static void roxterm_save_buffer_as_action(MultiWin *win)
@@ -5502,6 +5508,8 @@ gboolean roxterm_set_search(ROXTermData *roxterm,
     }
 
     vte_terminal_search_set_regex(VTE_TERMINAL(roxterm->widget), regex, 0);
+    if (regex)
+        vte_regex_unref(regex);
     vte_terminal_search_set_wrap_around(VTE_TERMINAL(roxterm->widget),
             flags & ROXTERM_SEARCH_WRAP);
     roxterm_shade_search_menu_items(roxterm);

@@ -680,6 +680,7 @@ void shortcuts_edit(GtkWindow *window, const char *name)
         GFile *f = g_file_new_for_path(filename);
         GFileMonitor *monitor = g_file_monitor_file(f, G_FILE_MONITOR_NONE,
                 NULL, &error);
+        g_object_unref(f);
         if (monitor)
         {
             g_signal_connect(monitor, "changed",
