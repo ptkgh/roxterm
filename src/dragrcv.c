@@ -20,6 +20,7 @@
 
 #include "dragrcv.h"
 
+#include <stdint.h>
 #include <string.h>
 
 /*
@@ -174,7 +175,7 @@ static void drag_data_received(GtkWidget *widget, GdkDragContext *context,
         case ROXTERM_DRAG_TARGET_TAB:
             if (drd->tab_handler)
             {
-                drd->tab_handler(*(GtkWidget**)
+                drd->tab_handler(*(GtkWidget**) (uintptr_t)
                         gtk_selection_data_get_data(selection_data),
                         drd->data);
             }

@@ -29,7 +29,7 @@
 #define ROXTERM_RESOURCE_LOGO ROXTERM_RESOURCE_ICONS_PATH "/roxterm.svg"
 #define ROXTERM_RESOURCE_UI ROXTERM_RESOURCE_PATH "/roxterm-config.ui"
 
-void resources_access_icon();
+void resources_access_icon(void);
 
 #endif /* RESOURCES_H */
 

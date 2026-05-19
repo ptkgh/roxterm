@@ -23,7 +23,7 @@
 #include "resources.h"
 #include "globalopts.h"
 
-void resources_access_icon()
+void resources_access_icon(void)
 {
     static gboolean added = FALSE;
     if (!added)

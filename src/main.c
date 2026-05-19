@@ -158,7 +158,7 @@ static DBusHandlerResult new_term_listener(DBusConnection *connection,
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
 
-gboolean listen_for_new_term(void)
+static gboolean listen_for_new_term(void)
 {
     return rtdbus_start_service(ROXTERM_DBUS_NAME,
             ROXTERM_DBUS_OBJECT_PATH,

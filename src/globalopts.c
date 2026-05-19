@@ -530,7 +530,7 @@ char **global_options_copy_strv(char **ps)
 const char *global_options_color_scheme_key = "color-scheme";
 
 #if GLIB_CHECK_VERSION(2,32,0)
-static GSettings *global_options_get_interface_gsettings()
+static GSettings *global_options_get_interface_gsettings(void)
 {
     static gboolean unavailable = FALSE;
     static GSettings *gsettings = NULL;
@@ -557,7 +557,7 @@ static GSettings *global_options_get_interface_gsettings()
     return gsettings;
 }
 #else
-static GSettings *global_options_get_interface_gsettings()
+static GSettings *global_options_get_interface_gsettings(void)
 {
     return NULL;
 }
@@ -568,7 +568,7 @@ gboolean global_options_has_gnome_dark_theme_setting()
     return global_options_get_interface_gsettings() != NULL;
 }
 
-gboolean global_options_has_gtk_dark_theme_setting()
+gboolean global_options_has_gtk_dark_theme_setting(void)
 {
     GtkSettings *gtk_settings = gtk_settings_get_default();
     return g_object_class_find_property(G_OBJECT_GET_CLASS(gtk_settings),

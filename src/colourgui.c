@@ -32,6 +32,10 @@
 
 #define DEFAULT_PALETTE_SIZE 16
 
+/* Signal handlers connected via gtk_builder_connect_signals; need external
+ * linkage (resolved via gmodule) and a prototype to satisfy -Wmissing-prototypes. */
+void on_set_bold_colour_toggled(GtkToggleButton *button, ColourGUI *cg);
+
 struct _ColourGUI {
     CappletData capp;
     GtkWidget *widget;
@@ -697,7 +701,7 @@ ColourGUI *colourgui_open(const char *scheme_name)
 
     cg->capp.builder = gtk_builder_new();
     if (!gtk_builder_add_objects_from_resource(cg->capp.builder,
-            ROXTERM_RESOURCE_UI, (char **) build_objs, &error))
+            ROXTERM_RESOURCE_UI, (char **) (void *) build_objs, &error))
     {
         g_error(_("Unable to load 'Colour_Scheme_Editor' from UI defs: %s"),
                 error->message);

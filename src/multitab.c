@@ -278,7 +278,7 @@ void multi_tab_init(MultiTabFiller filler, MultiTabDestructor destructor,
 }
 
 // Doesn't connect client's signal handlers
-MultiTab *multi_tab_new_defer_connect(MultiWin * parent,
+static MultiTab *multi_tab_new_defer_connect(MultiWin * parent,
         gpointer user_data_template)
 {
     MultiTab *tab = g_new0(MultiTab, 1);
@@ -1829,7 +1829,7 @@ void multi_win_show(MultiWin *win)
     //roxterm_force_resize_now(win);
 }
 
-void multi_win_set_colormap(MultiWin *win)
+static void multi_win_set_colormap(MultiWin *win)
 {
     GdkScreen *screen = gtk_widget_get_screen(win->gtkwin);
     GdkVisual *visual = gdk_screen_get_rgba_visual(screen);

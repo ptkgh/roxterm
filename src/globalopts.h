@@ -122,7 +122,7 @@ char **global_options_copy_strv(char **ps);
 gboolean global_options_has_gnome_dark_theme_setting(void);
 
 /* Returns whether GTK supports dark theme. */
-gboolean global_options_has_gtk_dark_theme_setting();
+gboolean global_options_has_gtk_dark_theme_setting(void);
 
 /* Gets the prefer-dark setting from GNOME's gsettings or roxterm's legacy
  * option.

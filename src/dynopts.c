@@ -21,6 +21,7 @@
 #include "dynopts.h"
 #include "optsfile.h"
 
+#include <stdint.h>
 #include <string.h>
 
 struct DynamicOptions {
@@ -43,7 +44,7 @@ DynamicOptions *dynamic_options_get(const char *family)
         dynopts = g_new(DynamicOptions, 1);
         dynopts->family = g_strdup(family);
         dynopts->profiles = g_hash_table_new(g_str_hash, g_str_equal);
-        g_hash_table_insert(all_dynopts, (gpointer) family, dynopts);
+        g_hash_table_insert(all_dynopts, (gpointer) (uintptr_t) family, dynopts);
     }
     return dynopts;
 }

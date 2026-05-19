@@ -21,6 +21,7 @@
 #include "defns.h"
 
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -38,6 +39,16 @@
 #include "resources.h"
 
 #define MANAGE_PREVIEW
+
+/* Signal handlers connected via gtk_builder_connect_signals; need external
+ * linkage (resolved via gmodule) and a prototype to satisfy -Wmissing-prototypes. */
+void on_editable_changed(GtkEditable *editable, ProfileGUI *pg);
+void on_scrollbar_pos_toggled(GtkRadioButton *button, ProfileGUI *pg);
+void on_kinetic_toggled(GtkToggleButton *button, ProfileGUI *pg);
+void on_edit_colour_scheme_light_clicked(GtkButton *button, ProfileGUI *pg);
+void on_edit_colour_scheme_dark_clicked(GtkButton *button, ProfileGUI *pg);
+void on_colour_scheme_light_changed(GtkComboBox *combo, CappletData *capp);
+void on_colour_scheme_dark_changed(GtkComboBox *combo, CappletData *capp);
 
 struct _ProfileGUI {
     CappletData capp;
@@ -92,7 +103,7 @@ static void profilegui_update_from_entry(ProfileGUI * pg, const char *name)
         PG_MEMBER(pg->changed, s) = 0; \
     }
 
-void profilegui_check_entries_for_changes(ProfileGUI * pg)
+static void profilegui_check_entries_for_changes(ProfileGUI * pg)
 {
     PG_UPDATE_IF(word_chars)
     PG_UPDATE_IF(term)
@@ -294,7 +305,7 @@ void on_reset_compat_clicked(GtkButton *button, ProfileGUI *pg)
             DEFAULT_DELETE_BINDING);
 }
 
-void on_edit_colour_scheme_clicked(const char *combo_name, ProfileGUI *pg)
+static void on_edit_colour_scheme_clicked(const char *combo_name, ProfileGUI *pg)
 {
     GtkWidget *combo = capplet_lookup_widget(&pg->capp, combo_name);
     char *theme_name =
@@ -449,7 +460,7 @@ static gboolean profilegui_font_filter(const PangoFontFamily *family,
     (void) face;
     (void) data;
 
-    return pango_font_family_is_monospace((PangoFontFamily *) family);
+    return pango_font_family_is_monospace((PangoFontFamily *) (uintptr_t) family);
 }
 
 static void profilegui_fill_in_dialog(ProfileGUI * pg)
@@ -625,7 +636,12 @@ static void profilegui_init_kinetic_warning(ProfileGUI *pg)
     static const char *kinetic_bug_url =
         "https://gitlab.gnome.org/GNOME/vte/-/issues/336";
     GtkWidget *kinetic_warning_label = profilegui_widget(pg, "kinetic_warning");
+    /* The format string comes from gettext, so it cannot be a string literal
+     * at this call site. The translation is trusted to keep the single %s. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
     char *warning = g_strdup_printf(warning_template, kinetic_bug_url);
+#pragma GCC diagnostic pop
     gtk_label_set_markup(GTK_LABEL(kinetic_warning_label), warning);
     g_free(warning);
 }
@@ -671,9 +687,9 @@ ProfileGUI *profilegui_open(const char *profile_name)
 
     pg->capp.builder = gtk_builder_new();
     if (!gtk_builder_add_objects_from_resource(pg->capp.builder,
-            ROXTERM_RESOURCE_UI, (char **) adj_names, &error) ||
+            ROXTERM_RESOURCE_UI, (char **) (void *) adj_names, &error) ||
             !gtk_builder_add_objects_from_resource(pg->capp.builder,
-            ROXTERM_RESOURCE_UI, (char **) obj_names, &error))
+            ROXTERM_RESOURCE_UI, (char **) (void *) obj_names, &error))
     {
         g_error(_("Unable to load GTK UI definitions: %s"), error->message);
     }

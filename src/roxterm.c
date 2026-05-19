@@ -64,7 +64,7 @@
 
 #if VTE_CHECK_VERSION(0,50,0)
 /* EK says hyperlinks can cause segfaults in 0.50.0 */
-inline static gboolean roxterm_enable_hyperlinks()
+inline static gboolean roxterm_enable_hyperlinks(void)
 {
     return vte_get_major_version() > 0 || vte_get_minor_version() > 50 ||
         vte_get_micro_version() >= 1;
@@ -803,30 +803,6 @@ static char *roxterm_lookup_uri_handler(ROXTermData *roxterm, const char *tag)
     return filename;
 }
 
-/* Converts quotes to % sequences to fix debian bug #696917 */
-char *preparse_url(const char *url)
-{
-    GString *s = g_string_new("");
-    size_t n;
-    char c;
-    for (n = 0; (c = url[n]) != 0; ++n)
-    {
-        switch (c)
-        {
-            case '"':
-                s = g_string_append(s, "%22");
-                break;
-            case '\'':
-                s = g_string_append(s, "%27");
-                break;
-            default:
-                s = g_string_append_c(s, c);
-                break;
-        }
-    }
-    return g_string_free(s, FALSE);
-}
-
 static void roxterm_launch_ssh(ROXTermData *roxterm, const char *uri)
 {
     char *ssh_o = roxterm_lookup_uri_handler(roxterm, "ssh");
@@ -1036,7 +1012,7 @@ roxterm_update_bold_colour(ROXTermData * roxterm, VteTerminal * vte)
             colour_scheme_get_bold_colour(roxterm->colour_scheme, TRUE));
 }
 
-guint16 extrapolate_chroma(guint16 bg, guint16 fg, double factor)
+static guint16 extrapolate_chroma(guint16 bg, guint16 fg, double factor)
 {
     gint32 ext = (gint32) bg +
         (gint32) ((double) ((gint32) fg - (gint32) bg) * factor);
@@ -2746,7 +2722,7 @@ static void roxterm_composited_changed_handler(VteTerminal *vte,
 }
 
 #if VTE_CHECK_VERSION(0, 78, 0)
-void roxterm_termprop_window_title_changed(VteTerminal *vte,
+static void roxterm_termprop_window_title_changed(VteTerminal *vte,
                                            char *name,
                                            ROXTermData *roxterm)
 {
@@ -3552,12 +3528,6 @@ static GtkWidget *roxterm_multi_tab_filler(MultiWin * win, MultiTab * tab,
     g_idle_add((GSourceFunc) run_child_when_idle, roxterm);
 
     return viewport ? viewport : roxterm->widget;
-}
-
-VteTerminal *roxterm_get_current_vte_ptr(MultiWin *win) {
-    ROXTermData *roxterm = multi_win_get_user_data_for_current_tab(win);
-    VteTerminal *vte = VTE_TERMINAL(roxterm->widget);
-    return vte;
 }
 
 static void roxterm_multi_tab_destructor(ROXTermData * roxterm)
@@ -4845,11 +4815,6 @@ const char *roxterm_get_colour_scheme_name(ROXTermData *roxterm)
         return get_options_leafname(roxterm->colour_scheme);
     else
         return NULL;
-}
-
-const char *roxterm_get_shortcuts_scheme_name(ROXTermData *roxterm)
-{
-    return get_options_leafname(roxterm->profile);
 }
 
 void roxterm_get_nonfs_dimensions(ROXTermData *roxterm, int *cols, int *rows)

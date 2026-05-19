@@ -33,6 +33,7 @@
 
 #include <ctype.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -41,6 +42,11 @@
 
 extern gboolean g_file_set_contents(const gchar * filename,
                     const gchar * contents, gssize length, GError ** error);
+
+/* Signal handlers connected via gtk_builder_connect_signals; need external
+ * linkage (resolved via gmodule) and a prototype to satisfy -Wmissing-prototypes. */
+void on_shortcuts_edit_clicked(GtkButton *button, ConfigletData *cg);
+void on_ui_theme_radio_toggled(GtkToggleButton *button, ConfigletData *cg);
 
 static int profile_lock = 0;
 static int colours_lock = 0;
@@ -233,7 +239,7 @@ static void configlet_list_build(ConfigletList *cl)
     char const **pitem;
     char *selected_name = configlet_get_configured_name(cl);
 
-    item_list = (char const **) dynamic_options_list_sorted(
+    item_list = (char const **) (void *) dynamic_options_list_sorted(
             dynamic_options_get(cl->family));
 
     if (cl->list)
@@ -256,7 +262,7 @@ static void configlet_list_build(ConfigletList *cl)
                 cfColumn_Name, *pitem,
                 -1);
     }
-    g_strfreev((char **) item_list);
+    g_strfreev((char **) (void *) item_list);
     g_free(selected_name);
 }
 
@@ -287,7 +293,7 @@ static void configlet_select_name(ConfigletList *cl, const char *name)
 
     ignore_changes = TRUE;
     /* foreach_data is set to NULL if our function finds name */
-    cl->foreach_data = (gpointer) name;
+    cl->foreach_data = (gpointer) (uintptr_t) name;
     if (name)
         gtk_tree_model_foreach(GTK_TREE_MODEL(cl->list), foreach_find_name, cl);
     if (cl->foreach_data || !name)
@@ -303,7 +309,7 @@ static void configlet_select_name(ConfigletList *cl, const char *name)
 }
 
 /* Sets the radio of whichever item matches string pointed to by data */
-gboolean update_radios(GtkTreeModel *model,
+static gboolean update_radios(GtkTreeModel *model,
         GtkTreePath *path, GtkTreeIter *iter, gpointer data)
 {
     char *name = NULL;
@@ -701,7 +707,7 @@ static void on_copy_clicked(ConfigletList *cl)
     title = g_strdup_printf(_("Copy %s"),
         full_name_from_family(cl->family));
     button_label = _("_Copy");
-    existing = (char const **) dynamic_options_list(dynopts);
+    existing = (char const **) (void *) dynamic_options_list(dynopts);
     if (old_name)
     {
         char *new_name = getname_run_dialog(GTK_WINDOW(cl->cg->widget),
@@ -718,7 +724,7 @@ static void on_copy_clicked(ConfigletList *cl)
     {
         g_warning(_("No selection to copy"));
     }
-    g_strfreev((char **) existing);
+    g_strfreev((char **) (void *) existing);
     g_free(title);
 }
 
@@ -812,7 +818,7 @@ void on_shortcuts_edit_clicked(GtkButton *button, ConfigletData *cg)
     edit_selected_thing(&cg->shortcuts);
 }
 
-void on_rename_clicked(ConfigletList *cl)
+static void on_rename_clicked(ConfigletList *cl)
 {
     char *title = NULL;
     char const **existing = NULL;
@@ -821,7 +827,7 @@ void on_rename_clicked(ConfigletList *cl)
 
     title = g_strdup_printf(_("Rename %s"),
         full_name_from_family(cl->family));
-    existing = (char const **) dynamic_options_list(dynopts);
+    existing = (char const **) (void *) dynamic_options_list(dynopts);
     if (old_name)
     {
         char *new_name = getname_run_dialog(GTK_WINDOW(cl->cg->widget),
@@ -838,7 +844,7 @@ void on_rename_clicked(ConfigletList *cl)
     {
         g_warning(_("No selection to copy"));
     }
-    g_strfreev((char **) existing);
+    g_strfreev((char **) (void *) existing);
     g_free(title);
 }
 
@@ -952,7 +958,7 @@ static void configlet_setup_family(ConfigletData *cg, ConfigletList *cl,
     }
 }
 
-gboolean configlet_open()
+gboolean configlet_open(void)
 {
     if (configlet_data)
     {
@@ -966,7 +972,7 @@ gboolean configlet_open()
 
         cg->capp.builder = gtk_builder_new();
         if (gtk_builder_add_objects_from_resource(cg->capp.builder,
-                ROXTERM_RESOURCE_UI, (char **) build_objs, &error))
+                ROXTERM_RESOURCE_UI, (char **) (void *) build_objs, &error))
         {
             cg->widget =
                     GTK_WIDGET(gtk_builder_get_object(cg->capp.builder,
