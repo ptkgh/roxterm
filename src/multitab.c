@@ -56,6 +56,7 @@ struct MultiTab {
     int middle_click_action;
     gboolean restore_pending;
     int restore_rows, restore_columns;
+    guint restore_size_idle_tag;
 };
 
 struct MultiWin {
@@ -169,6 +170,7 @@ static gboolean multi_tab_do_restore_size(MultiTab *tab)
 {
     int width, height;
 
+    tab->restore_size_idle_tag = 0;
     multi_win_process_geometry(tab->parent, tab,
             tab->restore_columns, tab->restore_rows, &width, &height);
     gtk_window_resize(GTK_WINDOW(tab->parent->gtkwin), width, height);
@@ -186,9 +188,11 @@ static void multi_tab_size_allocate(GtkWidget *widget, GdkRectangle *alloc,
         tab->restore_pending = FALSE;
         /* Calling gtk_window_resize from a size-allocate handler doesn't seem
          * to work, which is probably quite a sensible precaution by GTK, but it
-         * means we have to make another deferment.
-         */
-        g_idle_add((GSourceFunc) multi_tab_do_restore_size, tab);
+         * means we have to make another deferment. Only one idle in flight at
+         * a time so multi_tab_free can cancel it cleanly. */
+        if (!tab->restore_size_idle_tag)
+            tab->restore_size_idle_tag =
+                    g_idle_add((GSourceFunc) multi_tab_do_restore_size, tab);
     }
 }
 
@@ -323,6 +327,8 @@ MultiTab *multi_tab_new(MultiWin * parent, gpointer user_data_template)
 /* For setting a breakpoint */
 static void multi_tab_free(MultiTab *tab)
 {
+    if (tab->restore_size_idle_tag)
+        g_source_remove(tab->restore_size_idle_tag);
     g_free(tab);
 }
 

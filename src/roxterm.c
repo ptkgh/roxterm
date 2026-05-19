@@ -63,14 +63,13 @@
 
 
 #if VTE_CHECK_VERSION(0,50,0)
-/* EK says hyperlinks can cause segfaults in 0.50.0 */
+/* EK says hyperlinks can cause segfaults in 0.50.0; enable only on >= 0.50.1. */
 inline static gboolean roxterm_enable_hyperlinks(void)
 {
-    return vte_get_major_version() > 0 || vte_get_minor_version() > 50 ||
-        vte_get_micro_version() >= 1;
-    /* Note no need to check minor_version == 50 in final clause because this
-     * has already been checked by #if.
-     */
+    guint major = vte_get_major_version();
+    guint minor = vte_get_minor_version();
+    guint micro = vte_get_micro_version();
+    return major > 0 || minor > 50 || (minor == 50 && micro >= 1);
 }
 #endif
 
@@ -159,6 +158,13 @@ struct ROXTermData {
 #define PROFILE_NAME_KEY "roxterm_profile_name"
 
 static GList *roxterm_terms = NULL;
+
+/* Used by deferred callbacks (idle/timeout) to verify the roxterm hasn't been
+ * destroyed in the interval between scheduling and firing. */
+static inline gboolean roxterm_is_alive(const ROXTermData *roxterm)
+{
+    return roxterm && g_list_find(roxterm_terms, roxterm) != NULL;
+}
 
 static DynamicOptions *roxterm_profiles = NULL;
 
@@ -536,8 +542,13 @@ static void roxterm_show_status(ROXTermData *roxterm, const char *name)
 
 static gboolean roxterm_command_failed(ROXTermData *roxterm)
 {
-    MultiWin *win = roxterm_get_win(roxterm);
-    GtkWidget *w = win ? multi_win_get_widget(win) : NULL;
+    MultiWin *win;
+    GtkWidget *w;
+
+    if (!roxterm_is_alive(roxterm))
+        return FALSE;
+    win = roxterm_get_win(roxterm);
+    w = win ? multi_win_get_widget(win) : NULL;
 
     dlg_critical(w ? GTK_WINDOW(w) : NULL, "%s", roxterm->reply);
     g_free(roxterm->reply);
@@ -1696,6 +1707,8 @@ static void roxterm_tab_selection_handler(ROXTermData * roxterm, MultiTab * tab)
 
 static gboolean run_child_when_idle(ROXTermData *roxterm)
 {
+    if (!roxterm_is_alive(roxterm))
+        return FALSE;
     if (!roxterm->running)
         roxterm_run_command(roxterm, VTE_TERMINAL(roxterm->widget));
     return FALSE;
@@ -2020,8 +2033,13 @@ roxterm_get_child_exit_action(ROXTermData *roxterm)
 
 static gboolean roxterm_post_child_exit(ROXTermData *roxterm)
 {
-    MultiWin *win = roxterm_get_win(roxterm);
-    RoxtermChildExitAction action = roxterm_get_child_exit_action(roxterm);
+    MultiWin *win;
+    RoxtermChildExitAction action;
+
+    if (!roxterm_is_alive(roxterm))
+        return FALSE;
+    win = roxterm_get_win(roxterm);
+    action = roxterm_get_child_exit_action(roxterm);
     if (action == Roxterm_ChildExitNotOverridden)
     {
         action = options_lookup_int_with_default(roxterm->profile,
@@ -2048,6 +2066,10 @@ static gboolean roxterm_post_child_exit(ROXTermData *roxterm)
         gtk_widget_show_all(dialog);
         action = gtk_dialog_run(GTK_DIALOG(dialog));
         gtk_widget_destroy(dialog);
+        /* The modal dialog re-entered the main loop; the tab could have been
+         * destroyed asynchronously (e.g. via D-Bus). Re-validate. */
+        if (!roxterm_is_alive(roxterm))
+            return FALSE;
     }
     roxterm->post_exit_tag = 0;
     if (action == Roxterm_ChildExitRespawn && roxterm->no_respawn)
@@ -3407,7 +3429,11 @@ roxterm_attach_state_changed_handler(ROXTermData *roxterm)
 static void
 roxterm_tab_received(GtkWidget *rcvd_widget, ROXTermData *roxterm)
 {
-    MultiTab *tab = multi_tab_get_from_widget(rcvd_widget);
+    MultiTab *tab;
+
+    if (!roxterm_is_alive(roxterm))
+        return;
+    tab = multi_tab_get_from_widget(rcvd_widget);
 
     if (tab != roxterm->tab)
     {

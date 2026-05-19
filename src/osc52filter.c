@@ -374,14 +374,15 @@ ssize_t read(int fd, void *buf, size_t nbytes)
     /* Lockless fast-path: for fd<256 we can test the bitset atomically and
      * skip the mutex entirely when this fd isn't a pty we're watching. The
      * vast majority of reads in the process (X11, D-Bus, font/icon cache,
-     * pipes, etc.) take this path. Writers update bits[] under G_LOCK, so a
-     * RELAXED load is safe — we either see the bit set (slow path takes the
-     * mutex and re-checks) or unset (we skip; if the fd was added by another
-     * thread mid-read we'll catch it on the next read). */
+     * pipes, etc.) take this path. Writers update bits[] under G_LOCK using
+     * __atomic_fetch_or/and with RELEASE ordering; we pair with ACQUIRE here.
+     * If we see the bit set we take the slow path and re-check under the lock;
+     * if unset, we skip — a writer setting the bit mid-read will be caught on
+     * the next read() call. */
     if (fd >= 0 && fd < 256)
     {
         guint64 word = __atomic_load_n(
-            &osc52filter_global.fd_map.bits[fd / 64], __ATOMIC_RELAXED);
+            &osc52filter_global.fd_map.bits[fd / 64], __ATOMIC_ACQUIRE);
         if (!(word & (ONE64 << (fd % 64))))
             return n;
     }

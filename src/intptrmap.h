@@ -23,6 +23,10 @@
 
 /* Wrapper for a GHashTable of pointers keyed by ints, adding a set of bits to
  * provide a shortcut for the contains method for keys up to 255.
+ *
+ * The bits[] array is written under the caller's external lock but may be read
+ * lockless via __atomic_load_n (see osc52filter.c read() fast-path), so writes
+ * use __atomic_fetch_or/and to avoid a data race per ISO C.
  */
 typedef struct {
     GHashTable *hash;
@@ -54,7 +58,8 @@ static inline gboolean int_pointer_map_insert(IntPointerMap *ipm, int key,
                                               gpointer value)
 {
     if (key < 256)
-        ipm->bits[key / 64] |= (ONE64 << (key % 64));
+        __atomic_fetch_or(&ipm->bits[key / 64],
+                          ONE64 << (key % 64), __ATOMIC_RELEASE);
     return g_hash_table_insert(ipm->hash, GINT_TO_POINTER(key), value);
 }
 
@@ -66,7 +71,8 @@ static inline gpointer int_pointer_map_lookup(IntPointerMap *ipm, int key)
 static inline gboolean int_pointer_map_remove(IntPointerMap *ipm, int key)
 {
     if (key < 256)
-        ipm->bits[key / 64] &= ~(ONE64 << (key % 64));
+        __atomic_fetch_and(&ipm->bits[key / 64],
+                           ~(ONE64 << (key % 64)), __ATOMIC_RELEASE);
     return g_hash_table_remove(ipm->hash, GINT_TO_POINTER(key));
 }
 
