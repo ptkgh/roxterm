@@ -467,17 +467,32 @@ static void multi_tab_set_full_window_title(MultiTab * tab)
             multi_win_set_title(win, tab->window_title);
         if (tab->popup_menu_item)
         {
-            tab->popup_menu_item = menutree_change_tab_title
+            /* menutree_change_tab_title may swap the widget (legacy contract)
+             * or just relabel it. Only reconnect the "toggled" handler if it
+             * is genuinely a new widget — otherwise we accumulate one extra
+             * handler per title update on the same GtkMenuItem, which over a
+             * session of shell-driven title updates (PROMPT_COMMAND, OSC 0/1/2)
+             * grows the handler list without bound and turns each subsequent
+             * title update into an O(n) operation. */
+            GtkWidget *new_item = menutree_change_tab_title
                 (win->popup_menu, tab->popup_menu_item, tab_label);
-            g_signal_connect(tab->popup_menu_item, "toggled",
-                G_CALLBACK(multi_win_select_tab_action), tab);
+            if (new_item != tab->popup_menu_item)
+            {
+                tab->popup_menu_item = new_item;
+                g_signal_connect(tab->popup_menu_item, "toggled",
+                    G_CALLBACK(multi_win_select_tab_action), tab);
+            }
         }
         if (tab->menu_bar_item)
         {
-            tab->menu_bar_item = menutree_change_tab_title
+            GtkWidget *new_item = menutree_change_tab_title
                 (win->menu_bar, tab->menu_bar_item, tab_label);
-            g_signal_connect(tab->menu_bar_item, "toggled",
-                G_CALLBACK(multi_win_select_tab_action), tab);
+            if (new_item != tab->menu_bar_item)
+            {
+                tab->menu_bar_item = new_item;
+                g_signal_connect(tab->menu_bar_item, "toggled",
+                    G_CALLBACK(multi_win_select_tab_action), tab);
+            }
         }
         win->ignore_toggles = FALSE;
     }

@@ -299,8 +299,17 @@ void search_open_dialog(ROXTermData *roxterm)
     search_data.roxterm = roxterm;
     search_data.win = roxterm_get_multi_win(roxterm);
     search_data.vte = roxterm_get_vte(roxterm);
-    g_signal_connect(search_data.vte, "destroy",
-            G_CALLBACK(search_vte_destroyed_cb), NULL);
+    /* Connect at most once per VTE. Without this guard, every reopen of the
+     * search dialog stacks another "destroy" handler on the same VTE, and
+     * across sessions on many tabs the per-VTE handler list grows without
+     * bound. */
+    if (g_signal_handler_find(search_data.vte, G_SIGNAL_MATCH_FUNC,
+                              0, 0, NULL,
+                              G_CALLBACK(search_vte_destroyed_cb), NULL) == 0)
+    {
+        g_signal_connect(search_data.vte, "destroy",
+                G_CALLBACK(search_vte_destroyed_cb), NULL);
+    }
 
     if (!search_dialog)
     {
