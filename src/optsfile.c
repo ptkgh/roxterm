@@ -381,6 +381,7 @@ static char *options_file_do_lookup_string(
 	GError *err = NULL;
 	char *result = g_key_file_get_string(kf, group_name, key, &err);
 
+	report_lookup_err(err, key, group_name);
 	if (result && !result[0])
 	{
 		g_free(result);

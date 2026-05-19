@@ -258,7 +258,7 @@ static void configlet_list_build(ConfigletList *cl)
 
         gtk_list_store_append(cl->list, &iter);
         gtk_list_store_set(cl->list, &iter,
-                cfColumn_Radio, !strcmp(selected_name, *pitem),
+                cfColumn_Radio, !g_strcmp0(selected_name, *pitem),
                 cfColumn_Name, *pitem,
                 -1);
     }
@@ -317,7 +317,8 @@ static gboolean update_radios(GtkTreeModel *model,
 
     gtk_tree_model_get(model, iter, cfColumn_Name, &name, -1);
     gtk_list_store_set(GTK_LIST_STORE(model), iter, cfColumn_Radio,
-            name && !strcmp(name, data), -1);
+            name && !g_strcmp0(name, data), -1);
+    g_free(name);
     return FALSE;
 }
 
