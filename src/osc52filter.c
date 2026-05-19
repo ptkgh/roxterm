@@ -18,6 +18,7 @@
 */
 
 #include "config.h"
+#include <errno.h>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -30,6 +31,15 @@
 #include "roxterm.h"
 #include "vte/vte.h"
 #include "osc52filter.h"
+
+/* The read() override below is installed process-wide, so any thread in the
+ * process (GIO workers, gdk-pixbuf loaders, gvfs, etc.) may call it
+ * concurrently with the main thread mutating the fd map when a terminal is
+ * created or destroyed. GHashTable is not internally synchronised, so we
+ * serialise all map access with this mutex. The fast-path bit set for fd<256
+ * is read with atomic loads so the common case (non-pty reads) doesn't take
+ * the mutex. */
+G_LOCK_DEFINE_STATIC(osc52_map);
 
 #define ESC_CODE 0x1b
 #define OSC_CODE 0x9d
@@ -88,7 +98,8 @@ typedef struct {
 
 static Osc52Global osc52filter_global;
 
-gboolean osc52filter_global_initialised = FALSE;
+/* Read with g_atomic_int_get; the read() override may run on any thread. */
+gint osc52filter_global_initialised = 0;
 
 static Osc52Global *
 osc52filter_global_init(Osc52Global *og)
@@ -97,12 +108,14 @@ osc52filter_global_init(Osc52Global *og)
     return og;
 }
 
-static inline void osc52filter_ensure_global_init()
+static inline void osc52filter_ensure_global_init(void)
 {
-    if (!osc52filter_global_initialised)
+    static gsize once = 0;
+    if (g_once_init_enter(&once))
     {
         osc52filter_global_init(&osc52filter_global);
-        osc52filter_global_initialised = TRUE;
+        g_atomic_int_set(&osc52filter_global_initialised, 1);
+        g_once_init_leave(&once, 1);
     }
 }
 
@@ -121,7 +134,9 @@ Osc52Filter *osc52filter_create(ROXTermData *roxterm, size_t buflen)
     oflt->roxterm = roxterm;
     oflt->pts_fd = fd;
     oflt->max_buflen = buflen;
+    G_LOCK(osc52_map);
     int_pointer_map_insert(&osc52filter_global.fd_map, fd, oflt);
+    G_UNLOCK(osc52_map);
     g_debug("osc52: Launching roxterm %p with pty fd %d", roxterm, fd);
     return oflt;
 }
@@ -140,17 +155,21 @@ static void osc52filter_cancel_copy(Osc52Filter *oflt)
 
 void osc52filter_set_buffer_size(Osc52Filter *oflt, size_t buflen)
 {
+    G_LOCK(osc52_map);
     oflt->max_buflen = buflen;
     if (oflt->data_len >= buflen && oflt->state == STATE_CAPTURE_OSC52)
     {
         g_debug("osc52: existing capture exceeds new size limit");
         osc52filter_cancel_copy(oflt);
     }
+    G_UNLOCK(osc52_map);
 }
 
 void osc52filter_remove(Osc52Filter *oflt)
 {
+    G_LOCK(osc52_map);
     int_pointer_map_remove(&osc52filter_global.fd_map, oflt->pts_fd);
+    G_UNLOCK(osc52_map);
     osc52filter_free(oflt);
 }
 
@@ -320,22 +339,60 @@ static void osc52filter_capture_buffer(Osc52Filter *oflt)
     }
 }
 
+/* Resolved once at library load to avoid a lazy-init race on first read() and
+ * any risk of recursing through dlsym if it ever does an internal read. */
+static ssize_t (*real_read_fn)(int, void *, size_t) = NULL;
+
+__attribute__((constructor))
+static void osc52filter_resolve_real_read(void)
+{
+    real_read_fn = dlsym(RTLD_NEXT, "read");
+}
+
 // This overrides the system read. When it's called on an fd in the map of
 // pts fds it pushes a chunk containing a copy of the data read.
 ssize_t read(int fd, void *buf, size_t nbytes)
 {
-    static ssize_t (*real_read)(int, void *, size_t) = NULL;
-    if (!real_read) {
-        real_read = dlsym(RTLD_NEXT, "read");
+    if (G_UNLIKELY(real_read_fn == NULL))
+    {
+        /* Constructor should have run by now; this is a paranoid fallback if
+         * a read happens before constructors (or if RTLD_NEXT was unavailable
+         * at constructor time). */
+        ssize_t (*fn)(int, void *, size_t) = dlsym(RTLD_NEXT, "read");
+        if (fn == NULL)
+        {
+            errno = EIO;
+            return -1;
+        }
+        real_read_fn = fn;
     }
-    ssize_t n = real_read(fd, buf, nbytes);
-    if (!osc52filter_global_initialised)
+    ssize_t n = real_read_fn(fd, buf, nbytes);
+    if (n <= 0)
         return n;
-    if (n <= 0 || !int_pointer_map_contains(&osc52filter_global.fd_map, fd))
+    if (!g_atomic_int_get(&osc52filter_global_initialised))
         return n;
-    Osc52Filter *oflt =
-        int_pointer_map_lookup(&osc52filter_global.fd_map, fd);
-    g_return_val_if_fail(oflt != NULL, n);
+    /* Lockless fast-path: for fd<256 we can test the bitset atomically and
+     * skip the mutex entirely when this fd isn't a pty we're watching. The
+     * vast majority of reads in the process (X11, D-Bus, font/icon cache,
+     * pipes, etc.) take this path. Writers update bits[] under G_LOCK, so a
+     * RELAXED load is safe — we either see the bit set (slow path takes the
+     * mutex and re-checks) or unset (we skip; if the fd was added by another
+     * thread mid-read we'll catch it on the next read). */
+    if (fd >= 0 && fd < 256)
+    {
+        guint64 word = __atomic_load_n(
+            &osc52filter_global.fd_map.bits[fd / 64], __ATOMIC_RELAXED);
+        if (!(word & (ONE64 << (fd % 64))))
+            return n;
+    }
+    Osc52Filter *oflt = NULL;
+    G_LOCK(osc52_map);
+    oflt = int_pointer_map_lookup(&osc52filter_global.fd_map, fd);
+    if (oflt == NULL)
+    {
+        G_UNLOCK(osc52_map);
+        return n;
+    }
     oflt->buf = buf;
     oflt->buflen = n;
     while (oflt->buflen)
@@ -389,6 +446,12 @@ ssize_t read(int fd, void *buf, size_t nbytes)
                 }
                 break;
             case STATE_CAPTURE_OSC52:
+                /* The outer loop already consumed one byte; that byte is
+                 * part of the payload, so put it back before letting
+                 * capture_buffer bulk-copy the range. Without this, the
+                 * first byte of every read() after a mid-payload split is
+                 * silently lost. */
+                osc52filter_unpeek(oflt);
                 osc52filter_capture_buffer(oflt);
                 break;
             case STATE_CAPTURE_TERM_ESC:
@@ -423,6 +486,7 @@ ssize_t read(int fd, void *buf, size_t nbytes)
                 break;
         }
     }
+    G_UNLOCK(osc52_map);
     return n;
 }
 
