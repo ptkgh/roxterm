@@ -485,7 +485,7 @@ static char const **build_label_list(MenuTreeID ignored, ...)
     return vec;
 }
 
-static char *shortcuts_get_locale()
+static char *shortcuts_get_locale(void)
 {
     // 1. Check LANGUAGE first (highest priority for gettext)
     char *lang = getenv("LANGUAGE");
@@ -531,7 +531,7 @@ static char *make_editable_shortcuts_file(const char *name)
     g_free(twig_name);
 
     // We're going to replace these strings with ones that need to be freed
-    char **top_labels = (char **) build_label_list(0,
+    char **top_labels = (char **) (void *) build_label_list(0,
             TOP_LEVEL_MENU_ITEMS, MENUTREE_URI_LABEL, MENUTREE_NUM_IDS, NULL);
 
     char *lang = shortcuts_get_locale();
