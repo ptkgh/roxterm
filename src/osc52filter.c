@@ -386,14 +386,23 @@ ssize_t read(int fd, void *buf, size_t nbytes)
         if (!(word & (ONE64 << (fd % 64))))
             return n;
     }
+    /* The fd map is the only state shared with other threads (background
+     * GIO/pixbuf/gvfs workers may enter this read() override on their own fds),
+     * so the lock only needs to guard the map lookup. We deliberately drop it
+     * before processing the buffer below: a watched pty fd is only ever read()
+     * on the main thread (VTE's pty GSource), and the matching Osc52Filter is
+     * created and removed on the main thread too, so once we hold oflt it
+     * cannot be freed or accessed concurrently. Holding osc52_map across the
+     * processing loop would mean holding it across g_realloc() and g_idle_add()
+     * in the capture path (osc52filter_capture_buffer / _complete_copy), which
+     * invites a lock-ordering deadlock against GLib-internal locks under load
+     * (e.g. when OBS saturates the CPU and reshuffles thread timing). */
     Osc52Filter *oflt = NULL;
     G_LOCK(osc52_map);
     oflt = int_pointer_map_lookup(&osc52filter_global.fd_map, fd);
+    G_UNLOCK(osc52_map);
     if (oflt == NULL)
-    {
-        G_UNLOCK(osc52_map);
         return n;
-    }
     oflt->buf = buf;
     oflt->buflen = n;
     while (oflt->buflen)
@@ -487,7 +496,6 @@ ssize_t read(int fd, void *buf, size_t nbytes)
                 break;
         }
     }
-    G_UNLOCK(osc52_map);
     return n;
 }
 
