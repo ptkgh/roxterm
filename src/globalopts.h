@@ -57,6 +57,11 @@ extern gboolean global_options_tab;
 /* Fork first instance */
 extern gboolean global_options_fork;
 
+/* TRUE if we set NO_AT_BRIDGE=1 ourselves at startup (as opposed to it
+ * being inherited from the user's environment), so the child-terminal env
+ * builder knows to strip it again. */
+extern gboolean global_options_a11y_bridge_suppressed;
+
 /* What to do on command exit */
 extern gint global_options_atexit;
 

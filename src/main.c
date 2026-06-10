@@ -242,6 +242,21 @@ int main(int argc, char **argv)
     const char *session_leafname;
     char *session_filename;
 
+    /* GTK3's VTE accessibility object is a notorious whole-UI freezer: it
+     * mirrors terminal text to the AT-SPI bus with O(n^2) update behaviour on
+     * heavy output, and atk-bridge makes synchronous D-Bus calls that block
+     * the GTK main loop whenever the a11y bus is busy (e.g. while a Qt app
+     * with QT_ACCESSIBILITY=1, such as OBS, floods it). Since roxterm is a
+     * single process serving every window, one stall freezes them all.
+     * Suppress the bridge before gtk_init() loads GTK_MODULES, unless the
+     * user opts back in with ROXTERM_ENABLE_A11Y=1 or had already set
+     * NO_AT_BRIDGE themselves. Must run before fork/threads/gtk_init. */
+    if (!g_getenv("ROXTERM_ENABLE_A11Y") && !g_getenv("NO_AT_BRIDGE"))
+    {
+        g_setenv("NO_AT_BRIDGE", "1", FALSE);
+        global_options_a11y_bridge_suppressed = TRUE;
+    }
+
     global_options_init_appdir(argc, argv);
     global_options_init_bindir(argv[0]);
     if (global_options_fork)

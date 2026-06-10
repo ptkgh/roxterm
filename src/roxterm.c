@@ -485,6 +485,13 @@ static char **roxterm_get_environment(ROXTermData *roxterm, const char *term)
      * the same without knowing why. */
     /* g_hash_table_remove(env, "GNOME_DESKTOP_ICON"); */
 
+    /* If main() injected NO_AT_BRIDGE=1 to work around the VTE/atk-bridge
+     * freeze, keep that private to the roxterm process: children (and GUI
+     * apps launched from them) should see the accessibility default they
+     * would have had if roxterm hadn't intervened. */
+    if (global_options_a11y_bridge_suppressed)
+        g_hash_table_remove(env, "NO_AT_BRIDGE");
+
     envv = roxterm_envv_from_hash(env);
     g_hash_table_unref(env);
     return envv;

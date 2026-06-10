@@ -43,6 +43,7 @@ gboolean global_options_maximise = FALSE;
 gboolean global_options_borderless = FALSE;
 gboolean global_options_tab = FALSE;
 gboolean global_options_fork = FALSE;
+gboolean global_options_a11y_bridge_suppressed = FALSE;
 gint global_options_atexit = -1;
 
 static void correct_scheme(const char *bad_name, const char *good_name)
