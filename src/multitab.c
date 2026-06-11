@@ -18,6 +18,9 @@
 */
 
 #include "gdk/gdk.h"
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#endif
 #ifndef DEFNS_H
 #include "defns.h"
 #endif
@@ -1005,6 +1008,18 @@ static void multi_win_realize_handler(GtkWidget *win, gpointer data)
     GdkWindow *w = gtk_widget_get_window(win);
 
     gdk_window_set_group(w, w);
+#ifdef GDK_WINDOWING_X11
+    /* Opt out of the _NET_WM_FRAME_DRAWN frame-sync protocol on X11. mutter
+     * (observed on 48.7, Debian 13) can corrupt its frame-counter tracking for
+     * a window — it logs "Frame has assigned frame counter but no frame drawn
+     * time" — after which it never sends _NET_WM_FRAME_DRAWN again. GDK's frame
+     * clock then waits forever and the window stops painting permanently while
+     * input keeps working (diagnosed 2026-06-11, freeze-6264-20260611-183419).
+     * A terminal gains little from compositor frame pacing, so trade it for
+     * immunity to that stall. ROXTERM_KEEP_FRAME_SYNC=1 restores the default. */
+    if (GDK_IS_X11_WINDOW(w) && !g_getenv("ROXTERM_KEEP_FRAME_SYNC"))
+        gdk_x11_window_set_frame_sync_enabled(w, FALSE);
+#endif
     (void) data;
 }
 
