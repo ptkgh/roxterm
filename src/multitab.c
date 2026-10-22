@@ -20,6 +20,7 @@
 #include "gdk/gdk.h"
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
+#include <X11/Xutil.h>
 #endif
 #ifndef DEFNS_H
 #include "defns.h"
@@ -1009,16 +1010,50 @@ static void multi_win_realize_handler(GtkWidget *win, gpointer data)
 
     gdk_window_set_group(w, w);
 #ifdef GDK_WINDOWING_X11
-    /* Opt out of the _NET_WM_FRAME_DRAWN frame-sync protocol on X11. mutter
-     * (observed on 48.7, Debian 13) can corrupt its frame-counter tracking for
-     * a window — it logs "Frame has assigned frame counter but no frame drawn
-     * time" — after which it never sends _NET_WM_FRAME_DRAWN again. GDK's frame
-     * clock then waits forever and the window stops painting permanently while
-     * input keeps working (diagnosed 2026-06-11, freeze-6264-20260611-183419).
-     * A terminal gains little from compositor frame pacing, so trade it for
-     * immunity to that stall. ROXTERM_KEEP_FRAME_SYNC=1 restores the default. */
+    /* Work around a mutter frame-sync stall (seen on 48.7, Debian 13). Under
+     * heavy compositor load it can corrupt its frame-counter tracking for a
+     * window — it logs "Frame has assigned frame counter but no frame drawn
+     * time" — after which it never sends _NET_WM_FRAME_DRAWN again; GDK's frame
+     * clock then stops painting the window permanently while input keeps
+     * working, and only a resize (which forces mutter to rebuild the state)
+     * revives it (diagnosed 2026-06-11, freeze-6264-20260611-183419).
+     *
+     * gdk_x11_window_set_frame_sync_enabled(FALSE) is NOT enough: GTK still
+     * advertises _NET_WM_SYNC_REQUEST in WM_PROTOCOLS and a two-value
+     * _NET_WM_SYNC_REQUEST_COUNTER, so mutter keeps assigning the window a frame
+     * counter (it even confirmed the stall still fired on a build carrying only
+     * that call). Remove both properties at realize, before the window is
+     * mapped, so mutter never sets up frame-counter tracking for it at all. A
+     * terminal loses only compositor-synced interactive resize, which is
+     * unnoticeable. ROXTERM_KEEP_FRAME_SYNC=1 keeps stock behaviour. */
     if (GDK_IS_X11_WINDOW(w) && !g_getenv("ROXTERM_KEEP_FRAME_SYNC"))
+    {
+        GdkDisplay *display = gdk_window_get_display(w);
+        Display *xdpy = GDK_WINDOW_XDISPLAY(w);
+        Window xwin = GDK_WINDOW_XID(w);
+        Atom sync_request = gdk_x11_get_xatom_by_name_for_display(
+                display, "_NET_WM_SYNC_REQUEST");
+        Atom sync_counter = gdk_x11_get_xatom_by_name_for_display(
+                display, "_NET_WM_SYNC_REQUEST_COUNTER");
+        Atom *protocols = NULL;
+        int n_protocols = 0;
+
+        if (XGetWMProtocols(xdpy, xwin, &protocols, &n_protocols))
+        {
+            int i, kept = 0;
+            for (i = 0; i < n_protocols; ++i)
+            {
+                if (protocols[i] != sync_request)
+                    protocols[kept++] = protocols[i];
+            }
+            if (kept != n_protocols)
+                XSetWMProtocols(xdpy, xwin, protocols, kept);
+            XFree(protocols);
+        }
+        XDeleteProperty(xdpy, xwin, sync_counter);
+        /* Belt and braces: also stop GDK driving the (now unadvertised) counter. */
         gdk_x11_window_set_frame_sync_enabled(w, FALSE);
+    }
 #endif
     (void) data;
 }

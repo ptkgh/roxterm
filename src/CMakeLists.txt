@@ -20,6 +20,11 @@ pkg_check_modules(GMODULE_EXPORT REQUIRED gmodule-export-2.0)
 # If VTE >= 0.50 this should include the necessary flags for libpcre
 pkg_check_modules(VTE REQUIRED vte-2.91>=0.52 libpcre2-8)
 
+# roxterm calls Xlib directly (multitab.c) to strip _NET_WM_SYNC_REQUEST and
+# dodge a mutter frame-sync stall. Only needed with GTK's X11 backend; the code
+# is #ifdef GDK_WINDOWING_X11, so this is an optional dependency.
+pkg_check_modules(X11 x11)
+
 set(RTLIB_CFLAGS ${RTCOMMON_CFLAGS})
 if(RTLIB_CFLAGS MATCHES ";")
     list(REMOVE_DUPLICATES RTLIB_CFLAGS)
@@ -57,7 +62,7 @@ set(RTMAIN_INCLUDE_DIRS ${RTCOMMON_INCLUDE_DIRS} ${VTE_INCLUDE_DIRS})
 if(RTMAIN_INCLUDE_DIRS MATCHES ";")
     list(REMOVE_DUPLICATES RTMAIN_INCLUDE_DIRS)
 endif()
-set(RTMAIN_LIBRARIES ${RTCOMMON_LIBRARIES} ${VTE_LIBRARIES} dl)
+set(RTMAIN_LIBRARIES ${RTCOMMON_LIBRARIES} ${VTE_LIBRARIES} ${X11_LIBRARIES} dl)
 if(RTMAIN_LIBRARIES MATCHES ";")
     list(REMOVE_DUPLICATES RTMAIN_LIBRARIES)
 endif()
