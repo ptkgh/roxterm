@@ -3520,24 +3520,6 @@
                                   </packing>
                                 </child>
                                 <child>
-                                  <object class="GtkCheckButton" id="ctrl_tab_shortcut">
-                                    <property name="label" translatable="yes">Use Ctrl-Tab keyboard shortcut</property>
-                                    <property name="visible">True</property>
-                                    <property name="can-focus">True</property>
-                                    <property name="receives-default">False</property>
-                                    <property name="tooltip-text" translatable="yes">Use Ctrl-Tab to cycle through tabs. This shortcut wraps from last to first regardless of the above Wrap option.</property>
-                                    <property name="halign">start</property>
-                                    <property name="use-underline">True</property>
-                                    <property name="image-position">bottom</property>
-                                    <property name="draw-indicator">True</property>
-                                    <signal name="toggled" handler="on_boolean_toggled" swapped="no"/>
-                                  </object>
-                                  <packing>
-                                    <property name="left-attach">0</property>
-                                    <property name="top-attach">4</property>
-                                  </packing>
-                                </child>
-                                <child>
                                   <placeholder/>
                                 </child>
                                 <child>

@@ -2410,13 +2410,14 @@ static gboolean roxterm_key_press_handler(GtkWidget *widget,
     (void) widget;
     guint mod = event->state & GDK_MODIFIER_MASK;
 
-    if ((event->keyval == GDK_KEY_Tab || event->keyval == GDK_KEY_ISO_Left_Tab)
-        && (mod & GDK_CONTROL_MASK) && !(mod & ~GDK_CONTROL_MASK)
-        && options_lookup_int_with_default(roxterm->profile,
-            "ctrl_tab_shortcut", FALSE))
+    /* GTK doesn't allow Tab in accelerators, so Ctrl-Tab is handled here.
+     * The default mod mask excludes Num Lock and Caps Lock.
+     */
+    if (event->keyval == GDK_KEY_Tab &&
+            (event->state & gtk_accelerator_get_default_mod_mask()) ==
+            GDK_CONTROL_MASK)
     {
-        MultiWin *win = roxterm_get_win(roxterm);
-        multi_win_next_tab(win, TRUE);
+        multi_win_next_tab(roxterm_get_win(roxterm), TRUE);
         return TRUE;
     }
     if (!event->is_modifier &&
