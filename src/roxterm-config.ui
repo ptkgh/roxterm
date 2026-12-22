@@ -3490,24 +3490,6 @@
                                   </packing>
                                 </child>
                                 <child>
-                                  <object class="GtkCheckButton" id="new_tabs_adjacent">
-                                    <property name="label" translatable="yes">Open new tabs _adjacent to current tab</property>
-                                    <property name="visible">True</property>
-                                    <property name="can-focus">True</property>
-                                    <property name="receives-default">False</property>
-                                    <property name="has-tooltip">True</property>
-                                    <property name="halign">start</property>
-                                    <property name="use-underline">True</property>
-                                    <property name="image-position">bottom</property>
-                                    <property name="draw-indicator">True</property>
-                                    <signal name="toggled" handler="on_boolean_toggled" swapped="no"/>
-                                  </object>
-                                  <packing>
-                                    <property name="left-attach">0</property>
-                                    <property name="top-attach">3</property>
-                                  </packing>
-                                </child>
-                                <child>
                                   <object class="GtkSeparator" id="separator1">
                                     <property name="visible">True</property>
                                     <property name="can-focus">False</property>
@@ -3516,7 +3498,7 @@
                                   <packing>
                                     <property name="left-attach">1</property>
                                     <property name="top-attach">0</property>
-                                    <property name="height">4</property>
+                                    <property name="height">3</property>
                                   </packing>
                                 </child>
                                 <child>

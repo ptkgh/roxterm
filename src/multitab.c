@@ -146,7 +146,6 @@ MultiWinGetDisableMenuShortcuts multi_win_get_disable_menu_shortcuts;
 static MultiWinGetTabPos multi_win_get_config_tab_pos;
 static MultiWinDeleteHandler multi_win_delete_handler;
 static MultiTabGetShowCloseButton multi_tab_get_show_close_button;
-static MultiTabGetNewTabAdjacent multi_tab_get_new_tab_adjacent;
 static MultiTabConnectMiscSignals multi_tab_connect_misc_signals;
 static MultiWinClipboardButtonHandler multi_win_clipboard_button_handler;
 
@@ -264,7 +263,6 @@ void multi_tab_init(MultiTabFiller filler, MultiTabDestructor destructor,
     MultiWinGetTabPos tab_pos,
     MultiWinDeleteHandler delete_handler,
     MultiTabGetShowCloseButton get_show_close_button,
-    MultiTabGetNewTabAdjacent get_new_tab_adjacent,
     MultiTabConnectMiscSignals connect_misc_signals,
     MultiWinClipboardButtonHandler clipboard_button_handler)
 {
@@ -280,7 +278,6 @@ void multi_tab_init(MultiTabFiller filler, MultiTabDestructor destructor,
     multi_win_get_config_tab_pos = tab_pos;
     multi_win_delete_handler = delete_handler;
     multi_tab_get_show_close_button = get_show_close_button;
-    multi_tab_get_new_tab_adjacent = get_new_tab_adjacent;
     multi_tab_connect_misc_signals = connect_misc_signals;
     multi_win_clipboard_button_handler = clipboard_button_handler;
 }
@@ -300,8 +297,8 @@ static MultiTab *multi_tab_new_defer_connect(MultiWin * parent,
             G_CALLBACK(multi_tab_size_allocate), tab);
     g_object_set_data(G_OBJECT(tab->widget), "roxterm_tab", tab);
 
-    if (parent->current_tab &&
-            multi_tab_get_new_tab_adjacent(user_data_template))
+    /* Open new tabs immediately to the right of the current one */
+    if (parent->current_tab)
     {
         pos = multi_tab_get_page_num(parent->current_tab) + 1;
         if (pos == parent->ntabs)

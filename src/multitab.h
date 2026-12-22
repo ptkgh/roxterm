@@ -106,9 +106,6 @@ typedef gboolean (*MultiTabGetShowCloseButton)(gpointer user_data);
 /* Needed externally */
 extern MultiWinGetDisableMenuShortcuts multi_win_get_disable_menu_shortcuts;
 
-/* Whether to open a new tab adjacent to current one */
-typedef gboolean (*MultiTabGetNewTabAdjacent)(gpointer user_data);
-
 /* Connects signals after a new tab has been shown */
 typedef void (*MultiTabConnectMiscSignals)(gpointer user_data);
 
@@ -126,7 +123,7 @@ multi_tab_init(MultiTabFiller filler, MultiTabDestructor destructor,
     MultiTabToNewWindowHandler,
     MultiWinZoomHandler, MultiWinGetDisableMenuShortcuts, MultiWinGetTabPos,
     MultiWinDeleteHandler, MultiTabGetShowCloseButton,
-    MultiTabGetNewTabAdjacent, MultiTabConnectMiscSignals,
+    MultiTabConnectMiscSignals,
     MultiWinClipboardButtonHandler);
 
 /* Register a MultiTabSelectionHandler (see above) */

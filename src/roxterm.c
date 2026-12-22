@@ -3617,12 +3617,6 @@ static gboolean roxterm_get_show_tab_close_button(ROXTermData *roxterm)
             "tab_close_btn", TRUE);
 }
 
-static gboolean roxterm_get_new_tab_adjacent(ROXTermData *roxterm)
-{
-    return options_lookup_int_with_default(roxterm->profile,
-            "new_tabs_adjacent", FALSE);
-}
-
 static void roxterm_reflect_profile_change(Options * profile, const char *key)
 {
     GList *link;
@@ -4761,7 +4755,6 @@ void roxterm_init(void)
         (MultiWinGetTabPos) roxterm_get_tab_pos,
         (MultiWinDeleteHandler) roxterm_delete_handler,
         (MultiTabGetShowCloseButton) roxterm_get_show_tab_close_button,
-        (MultiTabGetNewTabAdjacent) roxterm_get_new_tab_adjacent,
         (MultiTabConnectMiscSignals) roxterm_connect_misc_signals,
         (MultiWinClipboardButtonHandler) roxterm_clipboard_button_handler
     );
