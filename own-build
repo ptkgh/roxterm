@@ -1,1 +1,9 @@
-cd ~/git/roxterm && rm -rf build && cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build build && sudo cmake --install build
+#!/bin/sh
+
+# Build the checkout that contains this helper, wherever it is run from.
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+
+rm -rf build &&
+cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
+cmake --build build &&
+sudo cmake --install build
