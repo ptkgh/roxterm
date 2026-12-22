@@ -19,7 +19,14 @@ the reasoning and how it was verified.
 
 These rules cover the local patch stack, not upstream policy.
 
-- Local `master` is `origin/master` plus the local commits. Never push it.
+- Local `master` is `origin/master` plus the local commits.
+- `origin` is upstream; never push to it. `fork` is the public fork
+  `ptkgh/roxterm`, whose `patches` branch is a copy of local `master`.
+- Push only when asked: `git push --force-with-lease fork master:patches`.
+  Updates rebase the stack, so the push has to be forced.
+- Pushed commits are public and effectively permanent. Commit with the
+  GitHub no-reply address and check for personal data before pushing.
+- Send a fix upstream from its own branch cut from `origin/master`.
 - Make each change on a `<type>/<topic>-YYYYMMDD` branch cut from `master`,
   then fast-forward `master` to that branch.
 - Keep each code commit independently droppable. Put rationale and
